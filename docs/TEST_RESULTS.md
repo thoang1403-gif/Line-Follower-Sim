@@ -1,5 +1,16 @@
 # Kiểm thử bàn giao
 
+## Thiết kế lại giao diện 1 cửa sổ Light Theme — 2026-12-01
+
+- Tái cấu trúc giao diện Qt6 thành **1 cửa sổ duy nhất (Light Theme, mặc định `1280×720`)**:
+  - Tách riêng widget đồ thị sai số rời rạc `e = R − L` dạng bậc thang vuông góc (`-1`, `0`, `+1`) sang `app/error_plot.h` và `app/error_plot.cpp`, có đường tham chiếu nét đứt tại `e = 0` và cửa sổ trượt 10 s.
+  - Tinh giản `app/simulator.cpp`: loại bỏ hệ thống 3 tab, hộp thoại kết nối rời và các mục mở rộng lồng nhau; đưa chọn `Cổng`, `Baud` (mặc định `9600`), trạng thái kết nối 4 màu, đồng hồ thời gian chạy và nút `CHẠY` / `DỪNG KHẨN` lên thanh điều khiển phía trên; gom 4 khối Cảm biến (`0/1` thu gọn), PWM động cơ, PID và AI hỗ trợ vào một thẻ bên trái.
+- Giữ nguyên toàn bộ lõi `core/engine.*`, `app/controller.*`, `app/source.*`, `arduino/*` và pipeline `ml/*`.
+- Kiểm thử tự động trong `build-vscode`:
+  - `cmake -S . -B build-vscode && cmake --build build-vscode --parallel 4`: thành công.
+  - `ctest --test-dir build-vscode --output-on-failure`: **5/5 qua** (`gui_smoke`, `core_tests`, `arduino_adapter_tests`, `arduino_control_tests`, `arduino_adapter_copies_match`).
+  - Cập nhật ảnh chụp giao diện thực tế tại `docs/gui_preview.png`.
+
 ## Tích hợp HC-05 vào Control_Hardware — 2026-11-11
 
 Nguồn: `main` / `origin/main` tại `7018ea02dc0347720e1f3790e02fcb609f669e77`, đã fetch trước khi sửa; workspace ban đầu sạch, không có AGENTS.md. Không dùng ZIP. Không sửa GUI/AI; CMake chỉ bổ sung target/test trên host.

@@ -13,7 +13,7 @@ Mở **`arduino/Control_Hardware/Control_Hardware.ino`**, cùng thư mục với
 | Uno TX → HC-05 RXD | D1, qua mạch hạ mức điện áp phù hợp |
 | Mass tín hiệu | GND chung Uno, L298N và HC-05 |
 
-Dùng HardwareSerial `Serial.begin(9600)`, 8N1, không SoftwareSerial. Cấu hình UART phía HC-05 ở **9600 baud** bằng chế độ cấu hình phù hợp module trước khi vận hành. **Chọn baud trong GUI không tự cấu hình lại UART HC-05.** GUI hiện mặc định 38400, cần chọn lại 9600 cho sketch xe này. Demo riêng vẫn dùng 38400 / 10 Hz.
+Dùng HardwareSerial `Serial.begin(9600)`, 8N1, không SoftwareSerial. Cấu hình UART phía HC-05 ở **9600 baud** bằng chế độ cấu hình phù hợp module trước khi vận hành. **Chọn baud trong GUI không tự cấu hình lại UART HC-05.** GUI hiện đã mặc định sẵn `Baud: 9600` khớp với sketch xe này; nếu dùng sketch thử `TelemetryDemo` riêng thì chọn `38400` (10 Hz).
 
 ## Điều khiển và dữ liệu thật
 
@@ -32,7 +32,7 @@ Mỗi vòng `loop()` chạy bước PID nếu đến hạn rồi luôn gọi `te
 
 Telemetry được tạo mỗi **200 ms (5 Hz)** khi frame trước đã gửi xong, gồm mức cảm biến thật, e=R−L, u sau giới hạn, PWM đã ghi ra hai chân EN, PWM nền, mode và gain. Giá trị Milli dùng round(value×1000), `synthetic=false` tương ứng `origin=1`. Khi dừng, u và PWM hai bánh bằng 0, vẫn cập nhật cảm biến mỗi 10 ms.
 
-Adapter kiểm tra lệnh PWM: mục tiêu 20..180, bước thay đổi ≤10, cách nhau ≥3000 ms, chỉ khi mode=1; giữ ACK và xử lý lệnh lặp hiện có. `telemetry.base` giữ mục tiêu đã được chấp nhận, bước PID kế tiếp mới lấy vào `basePWM`; không ghi đè mục tiêu bằng snapshot cũ. ACK xác nhận chấp nhận lệnh; các PWM hai bánh trong snapshot luôn là giá trị đã ghi gần nhất. GUI đợi ACK và telemetry phản hồi PWM nền. Không hỗ trợ START/STOP hay thay gain qua GUI; thanh PWM thủ công và nút dừng GUI chỉ điều khiển mô phỏng.
+Adapter kiểm tra lệnh PWM: mục tiêu 20..180, bước thay đổi ≤10, cách nhau ≥3000 ms, chỉ khi mode=1; giữ ACK và xử lý lệnh lặp hiện có. `telemetry.base` giữ mục tiêu đã được chấp nhận, bước PID kế tiếp mới lấy vào `basePWM`; không ghi đè mục tiêu bằng snapshot cũ. ACK xác nhận chấp nhận lệnh; các PWM hai bánh trong snapshot luôn là giá trị đã ghi gần nhất. GUI đợi ACK và telemetry phản hồi PWM nền. Không hỗ trợ START/STOP hay thay gain qua GUI; nút `CẬP NHẬT PID` và dừng động cơ trong GUI hiện chỉ điều khiển bộ mô phỏng `DEMO` (trên xe thật, `CHẠY` / `DỪNG KHẨN` trên GUI dùng để mở/đóng phiên ghi lượt và cho phép bấm `ÁP DỤNG ĐỀ XUẤT`).
 
 ## Boot ID và dừng khi mất heartbeat
 
@@ -46,7 +46,7 @@ Frame đang truyền hoặc đã xếp vào UART trước khi Stop không đư�
 
 ## Nạp Uno và thử khi kê bánh
 
-1. **Kê hai bánh khỏi mặt bàn**, cố định xe và chuẩn bị ngắt nguồn motor. Không dựa vào nút DỪNG XE trong GUI cho xe thật.
+1. **Kê hai bánh khỏi mặt bàn**, cố định xe và chuẩn bị ngắt nguồn motor. Không dựa vào nút `DỪNG KHẨN` trong GUI để ngắt nguồn động cơ xe thật.
 2. Tháo **cả RX/TX HC-05 khỏi D0/D1** khi nạp bằng USB. Uno dùng chung UART cho USB và HC-05; tránh để hai nguồn phát cùng điều khiển RX. Chọn board Arduino Uno và đúng cổng USB trong Arduino IDE, mở sketch `arduino/Control_Hardware/Control_Hardware.ino`, Verify rồi Upload.
 3. Nếu đã có Arduino CLI và core AVR, từ gốc repo có thể dùng:
 
@@ -57,8 +57,8 @@ Frame đang truyền hoặc đã xếp vào UART trước khi Stop không đư�
 
    Thay `/dev/ttyACM0` bằng cổng thật (Windows: COM tương ứng). Đọc số flash/SRAM sau compile; host stub test không đo bộ nhớ Uno.
 4. Sau upload, đóng Serial Monitor, nối lại HC-05 đúng bảng chân khi nguồn đã tắt. Xác nhận UART module là 9600, nguồn/GND và hạ mức RXD đúng. Cấp nguồn khi bánh vẫn đang kê; firmware có thể chạy ngay.
-5. Ghép đôi HC-05 với máy tính, mở GUI → **Kết nối HC-05** → chọn cổng Bluetooth serial đã ghép đôi (ví dụ `/dev/rfcomm0` hoặc COM), chọn **9600**. GUI không tự ghép đôi. Xác nhận telemetry thật khoảng 5 Hz, gain 25/0/0, base 70, seq tăng, dữ liệu không lỗi CRC. Thử bốn tổ hợp cảm biến và đối chiếu bảng trên.
-6. **Bắt đầu ghi lượt** để kiểm tra lệnh từ GUI. Thanh PWM thủ công không điều khiển xe thật. Khi bộ quy tắc/mô hình hợp lệ tạo đề xuất và **Áp dụng đề xuất** được mở, áp dụng một bước giảm; xem ACK và `applied_confirmed` trong events.csv, base/PWM phản hồi. Giữ chế độ tự động tắt khi kiểm tra ban đầu. Nếu chưa có đề xuất hợp lệ, chờ đủ cửa sổ; không coi thao tác kéo thanh PWM mô phỏng là đã thử lệnh thật.
+5. Ghép đôi HC-05 với máy tính, mở GUI → trên thanh điều khiển trên cùng chọn cổng Bluetooth serial đã ghép đôi trong ô `Cổng` (ví dụ `/dev/rfcomm0` hoặc `COMx`), để `Baud: 9600` rồi nhấn **Kết nối**. GUI không tự ghép đôi. Khi nhận được gói tin hợp lệ, chấm trạng thái chuyển xanh lá (`HC-05: Đã kết nối`); xác nhận telemetry thật khoảng 5 Hz, gain 25/0/0, base 70, đồ thị bậc thang `e` nhảy đúng `-1 / 0 / +1` khi thử bốn tổ hợp cảm biến theo bảng trên.
+6. Nhấn **CHẠY** trên thanh điều khiển để mở phiên ghi lượt và kiểm tra lệnh từ GUI. Khi bộ quy tắc/mô hình hợp lệ tạo đề xuất và nút **ÁP DỤNG ĐỀ XUẤT** sáng lên, nhấn áp dụng một bước giảm; xem ACK và `applied_confirmed` trong `events.csv` cùng `PWM nền hiện tại` phản hồi trên giao diện.
 7. Sau khi GUI đã nhận telemetry và gửi heartbeat, ngắt Bluetooth/đóng kết nối: xác nhận motor dừng sau khi hết hạn heartbeat (1500 ms tính từ heartbeat cuối tại Arduino). Kết nối lại và đổi mức cảm biến: bánh phải tiếp tục đứng, telemetry mode=0, PWM L/R=0. Reset Uno khi bánh còn kê: boot ID phải đổi, xe trở lại hành vi khởi động cũ.
 8. Trước khi hạ bánh, đo jitter vòng PID, độ trễ UART/heartbeat và xác nhận dừng trên phần cứng. Các test phần mềm không thay thế bước này.
 

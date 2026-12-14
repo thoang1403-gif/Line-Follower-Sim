@@ -5,7 +5,9 @@
 #include <QMetaObject>
 #include <QSaveFile>
 Journal::Journal(QObject *parent):QObject(parent),worker(new QObject) {
-    worker->moveToThread(&thread);connect(&thread,&QThread::finished,worker,&QObject::deleteLater);thread.start();
+    worker->moveToThread(&thread);
+    connect(&thread,&QThread::finished,worker,&QObject::deleteLater);
+    thread.start();
 }
 Journal::~Journal(){flush();thread.quit();thread.wait();}
 void Journal::flush(){if(thread.isRunning())QMetaObject::invokeMethod(worker,[]{},Qt::BlockingQueuedConnection);}

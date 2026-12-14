@@ -8,7 +8,7 @@ Giữ lại samples.csv, features.csv, metadata, sự kiện và nhãn. Ghi ngư
 
 Nhãn stable/oscillating/risk phải do người quan sát thống nhất tiêu chí trước khi xem dự đoán. Dao động: xe lắc hai bên không phải chỉ đổi hướng do chữ S. Risk: dấu hiệu vận hành nguy hiểm theo tiêu chí quan sát đã thống nhất; không được tự gán nhãn risk từ cùng ngưỡng quy tắc rồi tuyên bố AI tốt hơn quy tắc. Hai cảm biến số không phân biệt được mọi tình huống; nếu quan sát mơ hồ, để chưa có nhãn thay vì đoán.
 
-Nút sửa lưu snapshot toàn cửa sổ; nút xác nhận lấy cả mẫu đúng. Công cụ label trong ml/pipeline.py gán nhãn cho các cửa sổ nằm trọn trong khoảng thời gian người quan sát đánh dấu. Không gán nhãn toàn bộ lượt nếu trong lượt có nhiều trạng thái. Nếu cần sửa nhãn, bản ghi cuối cùng của prediction_id được dùng; vẫn giữ lịch sử trong CSV. Không tự huấn luyện sau mỗi phản hồi.
+Công cụ `label` trong `ml/pipeline.py` gán nhãn cho các cửa sổ nằm trọn trong khoảng thời gian người quan sát đánh dấu từ dữ liệu lượt chạy đã ghi (`Documents/LineFollowerRuns/<run_id>/`). Không gán nhãn toàn bộ lượt nếu trong lượt có nhiều trạng thái. Nếu cần sửa nhãn, bản ghi cuối cùng của `prediction_id` được dùng; vẫn giữ lịch sử trong `labels.csv`. Không tự huấn luyện trực tiếp trong lúc vận hành.
 
 ## Huấn luyện và tích hợp
 

@@ -43,11 +43,12 @@ void Source::tick() {
     }
     if(!automatic){s.left=manualLeft;s.right=manualRight;}
     else {
+        static const int oscPattern[16] = {0, 1, 1, 1, 1, 0, -1, -1, -1, 0, 1, 1, -1, -1, -1, -1};
         int e=0;
-        if(kind==0)e=(count%30==0)?1:0;
-        if(kind==1)e=(count/2)%2?1:-1;
+        if(kind==0)e=(count%30<3)?1:0;
+        if(kind==1)e=oscPattern[count%16];
         if(kind==2)e=count%80<50?1:-1;
-        if(kind==3)e=(count/20)%2?1:-1;
+        if(kind==3)e=(count/12)%2?1:-1;
         s.left=e<0;s.right=e>0;
     }
     s.error=s.right-s.left;
