@@ -143,9 +143,9 @@ bool decodeTelemetry(const std::array<std::string_view, MaxSplitFields>& fields,
     return true;
 }
 
-// Giải mã gói phản hồi lệnh Ack (6 trường: A,1,id,code,base,PWM)
+// Giải mã gói phản hồi lệnh Ack (6 trường: A,1,id,code,base,PWM|PID)
 bool decodeAck(const std::array<std::string_view, MaxSplitFields>& fields, Ack& out) {
-    if (fields[5] != "PWM") {
+    if (fields[5] != "PWM" && fields[5] != "PID") {
         return false;
     }
 
@@ -162,6 +162,7 @@ bool decodeAck(const std::array<std::string_view, MaxSplitFields>& fields, Ack& 
     out.id   = static_cast<uint32_t>(id);
     out.code = static_cast<int>(code);
     out.base = static_cast<int>(base);
+    out.op.assign(fields[5].data(), fields[5].size());
     return true;
 }
 
@@ -286,6 +287,20 @@ std::string command(uint32_t id, const std::string& op, int value) {
     body += ',';
     body += std::to_string(value);
     return frame(body);
+}
+
+std::string commandPID(uint32_t id, double kp, double ki, double kd) {
+    char body[80];
+    const int len = std::snprintf(
+        body,
+        sizeof(body),
+        "C,1,%u,PID,%ld,%ld,%ld",
+        id,
+        std::lround(kp * MilliScale),
+        std::lround(ki * MilliScale),
+        std::lround(kd * MilliScale)
+    );
+    return frame(std::string_view(body, len > 0 ? static_cast<size_t>(len) : 0));
 }
 
 // ============================================================================

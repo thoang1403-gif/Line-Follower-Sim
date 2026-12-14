@@ -5,8 +5,10 @@ ASCII, phân cách dấu phẩy, kết thúc `*HHHH\n`. HHHH là CRC16-CCITT-FAL
 ```text
 T,1,boot,seq,tick_ms,L,R,e_milli,u_milli,pwmL,pwmR,base,mode,kp_milli,ki_milli,kd_milli,loss_count,last_loss_tick,origin*CRC\n
 C,1,id,PWM,target*CRC\n
+C,1,id,PID,kp_milli,ki_milli,kd_milli*CRC\n
 C,1,0,PING,0*CRC\n
 A,1,id,code,base,PWM*CRC\n
+A,1,id,code,base,PID*CRC\n
 ```
 
 - boot: ID khác sau mỗi lần Arduino khởi động; cả Control_Hardware và TelemetryDemo dùng EEPROM địa chỉ 0..3 (uint32_t), chỉ ghi trong setup khi khởi động. Không dùng EEPROM này nếu firmware đang sử dụng vùng đó; cấp vùng khác hoặc cấp session ID riêng.
@@ -16,7 +18,8 @@ A,1,id,code,base,PWM*CRC\n
 - mode: 0 dừng, 1 chạy, 2 tìm line.
 - loss_count: tăng đúng một lần khi thực sự chuyển sang tìm line; last_loss_tick: thời điểm sự kiện Arduino, không dùng thời điểm GUI nhận gói.
 - origin: 0 mô phỏng, 1 cảm biến và điều khiển thật. Sketch thử luôn 0.
-- ACK code: 0 OK, 1 sai giới hạn/bước, 2 không đang chạy, 3 điều chỉnh quá nhanh, 4 lệnh không hợp lệ. ACK chưa đủ: GUI đợi telemetry cùng PWM rồi mới ghi applied_confirmed.
+- ACK code: 0 OK, 1 sai giới hạn/bước, 2 không đang chạy (hoặc đã khóa dừng do heartbeat), 3 điều chỉnh quá nhanh, 4 lệnh không hợp lệ. ACK chưa đủ: GUI đợi telemetry phản hồi cùng giá trị PWM hoặc PID rồi mới ghi `applied_confirmed` / `pid_confirmed`.
+- Giới hạn lệnh `PID`: `Kp` `0..200` (`0..200000` milli), `Ki` `0..50` (`0..50000` milli), `Kd` `0..100` (`0..100000` milli). Khi nhận hệ số mới hợp lệ, firmware cập nhật ở bước PID kế tiếp và gọi `ResetPID()`.
 
 Sketch xe `Control_Hardware` dùng cố định 9600 baud / 5 Hz; sketch thử `TelemetryDemo` giữ 38400 baud / 10 Hz. HC-05 phải được cấu hình UART ở cùng baud; chọn baud trong GUI không thay cấu hình module. Tại 9600, dùng 5 Hz (`TelemetryLink(Serial,200)`), đo độ dài bản tin thực. Với UART 8N1, ngân sách byte/s xấp xỉ baud/10; giữ telemetry + ACK dưới khoảng 60–70% để có dư địa. Không gửi mỗi vòng PID. GUI suy luận mỗi 500 ms, cửa sổ mặc định 3 s.
 

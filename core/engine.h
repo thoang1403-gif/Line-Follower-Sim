@@ -95,12 +95,14 @@ struct Ack {
     uint32_t id = 0;
     int code    = 0;
     int base    = 0;
+    std::string op = "PWM";
 };
 
 uint16_t crc16(std::string_view data);
 std::string frame(std::string_view body);
 std::string encode(const Sample& sample);
 std::string command(uint32_t id, const std::string& op, int value);
+std::string commandPID(uint32_t id, double kp, double ki, double kd);
 
 // Bộ giải mã luồng byte Serial/TCP thành các gói Sample và Ack
 class Decoder {

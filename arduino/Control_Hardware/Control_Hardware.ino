@@ -167,6 +167,15 @@ void setup(){
 void controlStep(unsigned long elapsed){
     // poll() owns the validated target; consume it at the next PID step only.
     basePWM = telemetry.base;
+    float newKp = telemetry.kpMilli / 1000.0f;
+    float newKi = telemetry.kiMilli / 1000.0f;
+    float newKd = telemetry.kdMilli / 1000.0f;
+    if(newKp != Kp || newKi != Ki || newKd != Kd){
+        Kp = newKp;
+        Ki = newKi;
+        Kd = newKd;
+        ResetPID();
+    }
     float dt = elapsed/1000.0f;
 
     // Write the value of two sensors

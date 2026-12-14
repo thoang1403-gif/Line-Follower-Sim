@@ -32,6 +32,14 @@ bool Source::sendPWM(uint32_t id,int target) {
     auto wire=lf::frame("A,1,"+std::to_string(id)+","+std::to_string(code)+","+std::to_string(s.base)+",PWM");
     QTimer::singleShot(40,this,[this,wire]{if(opened&&bytes&&!paused)bytes(wire);});return true;
 }
+bool Source::sendPID(uint32_t id,double kp,double ki,double kd) {
+    if(!opened)return false;
+    if(!simulation){if(serial.bytesToWrite()>256)return false;auto data=QByteArray::fromStdString(lf::commandPID(id,kp,ki,kd));return serial.write(data)==data.size();}
+    int code=(kp<0||kp>200||ki<0||ki>50||kd<0||kd>100)?1:0;
+    if(!code)demoGains(kp,ki,kd);
+    auto wire=lf::frame("A,1,"+std::to_string(id)+","+std::to_string(code)+","+std::to_string(s.base)+",PID");
+    QTimer::singleShot(40,this,[this,wire]{if(opened&&bytes&&!paused)bytes(wire);});return true;
+}
 void Source::tick() {
     s.tick+=100;++count;
     if(paused)return;

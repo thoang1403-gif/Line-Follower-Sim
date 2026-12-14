@@ -9,6 +9,13 @@ int main(){HardwareSerial p;Telemetry s;TelemetryLink l(p);s.mode=1;
  p.rx=frame("C,1,1,PWM,90");for(int i=500;i<550;++i)l.poll(s,i);CHECK(s.base==90);
  p.rx=frame("C,1,2,PWM,80");for(int i=550;i<600;++i)l.poll(s,i);CHECK(s.base==90);
  p.rx=frame("C,1,3,PWM,250");for(int i=600;i<650;++i)l.poll(s,i);CHECK(s.base==90);
- for(int i=650;i<2200;++i)l.poll(s,i);CHECK(l.stopRequested);
- CHECK(p.tx.find("A,1,1,0,90,PWM")!=std::string::npos);std::cout<<"Arduino TX, command, rate/range and watchdog tests passed\n";
+ p.rx=frame("C,1,4,PID,35500,500,1250");for(int i=650;i<700;++i)l.poll(s,i);CHECK(s.kpMilli==35500&&s.kiMilli==500&&s.kdMilli==1250);
+ p.rx=frame("C,1,5,PID,250000,0,0");for(int i=700;i<750;++i)l.poll(s,i);CHECK(s.kpMilli==35500);
+ for(int i=750;i<2300;++i)l.poll(s,i);CHECK(l.stopRequested);
+ p.rx=frame("C,1,6,PID,20000,0,0");for(int i=2300;i<2350;++i)l.poll(s,i);CHECK(s.kpMilli==35500);
+ CHECK(p.tx.find("A,1,1,0,90,PWM")!=std::string::npos);
+ CHECK(p.tx.find("A,1,4,0,90,PID")!=std::string::npos);
+ CHECK(p.tx.find("A,1,5,1,90,PID")!=std::string::npos);
+ CHECK(p.tx.find("A,1,6,2,90,PID")!=std::string::npos);
+ std::cout<<"Arduino TX, command, PID, rate/range and watchdog tests passed\n";
 }

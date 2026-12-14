@@ -32,7 +32,7 @@ Mỗi vòng `loop()` chạy bước PID nếu đến hạn rồi luôn gọi `te
 
 Telemetry được tạo mỗi **200 ms (5 Hz)** khi frame trước đã gửi xong, gồm mức cảm biến thật, e=R−L, u sau giới hạn, PWM đã ghi ra hai chân EN, PWM nền, mode và gain. Giá trị Milli dùng round(value×1000), `synthetic=false` tương ứng `origin=1`. Khi dừng, u và PWM hai bánh bằng 0, vẫn cập nhật cảm biến mỗi 10 ms.
 
-Adapter kiểm tra lệnh PWM: mục tiêu 20..180, bước thay đổi ≤10, cách nhau ≥3000 ms, chỉ khi mode=1; giữ ACK và xử lý lệnh lặp hiện có. `telemetry.base` giữ mục tiêu đã được chấp nhận, bước PID kế tiếp mới lấy vào `basePWM`; không ghi đè mục tiêu bằng snapshot cũ. ACK xác nhận chấp nhận lệnh; các PWM hai bánh trong snapshot luôn là giá trị đã ghi gần nhất. GUI đợi ACK và telemetry phản hồi PWM nền. Không hỗ trợ START/STOP hay thay gain qua GUI; nút `CẬP NHẬT PID` và dừng động cơ trong GUI hiện chỉ điều khiển bộ mô phỏng `DEMO` (trên xe thật, `CHẠY` / `DỪNG KHẨN` trên GUI dùng để mở/đóng phiên ghi lượt và cho phép bấm `ÁP DỤNG ĐỀ XUẤT`).
+Adapter kiểm tra lệnh PWM (mục tiêu 20..180, bước thay đổi ≤10, cách nhau ≥3000 ms, chỉ khi mode=1) và lệnh PID (`C,1,id,PID,kp_milli,ki_milli,kd_milli`, giới hạn `Kp` 0..200, `Ki` 0..50, `Kd` 0..100, bị từ chối nếu đã khóa dừng do heartbeat). `telemetry.base` và `telemetry.kpMilli/kiMilli/kdMilli` giữ mục tiêu đã được chấp nhận, bước PID kế tiếp mới lấy vào `basePWM`/`Kp`/`Ki`/`Kd` (khi gain đổi sẽ gọi `ResetPID()`). GUI đợi ACK và telemetry phản hồi để xác nhận. Không hỗ trợ START/STOP qua GUI (trên xe thật, `CHẠY` / `DỪNG KHẨN` trên GUI dùng để mở/đóng phiên ghi lượt và cho phép bấm `ÁP DỤNG ĐỀ XUẤT`).
 
 ## Boot ID và dừng khi mất heartbeat
 

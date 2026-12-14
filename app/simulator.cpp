@@ -201,7 +201,7 @@ class Simulator : public QWidget {
 
         // 3. Tham số PID & Đồ thị sai số
         if (fresh) {
-            if (!pidLoaded || !demo) {
+            if (!pidLoaded) {
                 QSignalBlocker b1(kpSpin), b2(kiSpin), b3(kdSpin);
                 kpSpin->setValue(s.kp);
                 kiSpin->setValue(s.ki);
@@ -215,8 +215,8 @@ class Simulator : public QWidget {
                 lastBoot = s.boot;
             }
         }
-        for (auto *spin : {kpSpin, kiSpin, kdSpin}) spin->setEnabled(fresh && demo);
-        pidBtn->setEnabled(fresh && demo);
+        for (auto *spin : {kpSpin, kiSpin, kdSpin}) spin->setEnabled(fresh);
+        pidBtn->setEnabled(fresh);
 
         // 4. Khối AI hỗ trợ
         aiEngine->setText(control.engineName());
@@ -352,21 +352,21 @@ public:
         left->addWidget(makeLabel("THAM SỐ PID", "section"));
         auto *pidRow = new QHBoxLayout;
         pidRow->setSpacing(8);
-        auto addSpin = [&](const QString &name) {
+        auto addSpin = [&](const QString &name, double maxVal) {
             auto *col = new QVBoxLayout;
             col->setSpacing(4);
             col->addWidget(makeLabel(name, "label"));
             auto *spin = new QDoubleSpinBox;
             spin->setButtonSymbols(QAbstractSpinBox::NoButtons);
-            spin->setRange(0.0, 1000.0);
+            spin->setRange(0.0, maxVal);
             spin->setDecimals(2);
             col->addWidget(spin);
             pidRow->addLayout(col, 1);
             return spin;
         };
-        kpSpin = addSpin("Kp");
-        kiSpin = addSpin("Ki");
-        kdSpin = addSpin("Kd");
+        kpSpin = addSpin("Kp", 200.0);
+        kiSpin = addSpin("Ki", 50.0);
+        kdSpin = addSpin("Kd", 100.0);
         left->addLayout(pidRow);
 
         pidBtn = new QPushButton("CẬP NHẬT PID");
@@ -426,7 +426,7 @@ public:
         connect(runBtn, &QPushButton::clicked, this, [this] { startRun(); });
         connect(stopBtn, &QPushButton::clicked, this, [this] { stopRun(); });
         connect(pidBtn, &QPushButton::clicked, this, [this] {
-            control.demoGains(kpSpin->value(), kiSpin->value(), kdSpin->value());
+            control.setPID(kpSpin->value(), kiSpin->value(), kdSpin->value());
         });
         connect(aiApplyBtn, &QPushButton::clicked, this, [this] { control.apply(); });
 

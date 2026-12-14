@@ -24,6 +24,7 @@ public:
     bool isSimulation() const{return simulation;}
     bool isOpen() const{return opened;}
     bool sendPWM(uint32_t id,int target);
+    bool sendPID(uint32_t id,double kp,double ki,double kd);
     void ping();
     void demoGains(double kp,double ki,double kd);
     void demoBase(int base){if(simulation)s.base=base;}

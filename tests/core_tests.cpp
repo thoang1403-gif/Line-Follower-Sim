@@ -14,5 +14,7 @@ int main(){
  lf::Policy p;p.observe(lf::State::Risk);p.observe(lf::State::Risk);p.observe(lf::State::Risk);
  CHECK(p.propose(100,lf::State::Risk)==90);CHECK(p.allowed(4000,100,90,true,1,false));CHECK(!p.allowed(4000,100,90,false,1,false));CHECK(!p.allowed(4000,100,90,true,2,false));p.sent(4000);CHECK(!p.allowed(4100,100,90,true,1,false));
  lf::Tree tree;tree.nodes={{-1,-1,-1,2,0}};std::string e;CHECK(tree.validate(e));CHECK(tree.predict(f)==lf::State::Risk);tree.nodes={{0,0,0,-1,0}};CHECK(!tree.validate(e));
+ auto pidCmd=lf::commandPID(7,25.5,0.25,1.5);CHECK(pidCmd.rfind("C,1,7,PID,25500,250,1500*",0)==0);
+ lf::Ack gotAck{};d.ack=[&](lf::Ack a){gotAck=a;};d.feed(lf::frame("A,1,7,0,70,PID"));CHECK(gotAck.id==7&&gotAck.code==0&&gotAck.base==70&&gotAck.op=="PID");
  std::cout<<"core tests passed\n";
 }

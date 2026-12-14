@@ -38,7 +38,7 @@
 2. **Khối thông tin và cấu hình bên trái** (gom trong 1 khung duy nhất chia 4 phần):
    - **Cảm biến dò line**: 2 ô nhỏ gọn hiển thị mức logic `0 / 1` của cảm biến `Trái` và `Phải`.
    - **PWM động cơ**: Hiển thị trực tiếp giá trị số `PWM trái` và `PWM phải` (`0..255`).
-   - **Tham số PID**: 3 ô nhập `Kp`, `Ki`, `Kd` và nút `CẬP NHẬT PID` (tác động lên bộ mô phỏng `DEMO`; trên xe thật hiện chỉ hiển thị hệ số đọc từ telemetry do giao thức v1 chưa có lệnh ghi PID).
+   - **Tham số PID**: 3 ô nhập `Kp` (`0..200`), `Ki` (`0..50`), `Kd` (`0..100`) và nút `CẬP NHẬT PID` (gửi trực tiếp xuống bộ mô phỏng `DEMO` hoặc xuống xe thật qua lệnh `PID` có CRC16 + ACK + xác nhận telemetry).
    - **AI hỗ trợ**: Hiển thị nguồn phân tích (`Bộ quy tắc` hoặc tên mô hình ML), huy hiệu trạng thái dự đoán (`Ổn định` / `Dao động` / `Nguy cơ mất line`), `PWM nền hiện tại`, `PWM nền đề xuất`, hộp nhận xét kèm chỉ số cửa sổ 3.0 s và nút `ÁP DỤNG ĐỀ XUẤT`.
 3. **Khối đồ thị bên phải (`ĐỒ THỊ SAI SỐ PID (ERROR e)`)**:
    - Chiếm ~70% diện tích, chỉ vẽ duy nhất một đường bậc thang màu xanh dương của sai số rời rạc `e = R − L` (`-1`, `0`, `+1`) theo thời gian thực với đường tham chiếu nét đứt tại `e = 0`.
@@ -94,7 +94,7 @@ Firmware xe nằm trong `arduino/Control_Hardware/`, nạp riêng bằng Arduino
 - Đọc kỹ [docs/PROTOCOL.md](docs/PROTOCOL.md) và [docs/ARDUINO.md](docs/ARDUINO.md).
 - Nạp [`arduino/Control_Hardware/Control_Hardware.ino`](arduino/Control_Hardware/Control_Hardware.ino) (PWM nền 70, `Kp=25, Ki=0, Kd=0`, `Serial` **9600 baud**, telemetry **5 Hz**).
 - Ghép đôi HC-05 với máy tính, chọn đúng cổng COM / `/dev/rfcomm0`, để `Baud: 9600` và nhấn **Kết nối**. Khi nhận được gói tin thật, chấm trạng thái chuyển **xanh lá (`HC-05: Đã kết nối`)**.
-- Nhấn **CHẠY** trên thanh điều khiển để bắt đầu ghi log CSV cho lượt chạy và cho phép gửi lệnh giảm PWM qua nút **ÁP DỤNG ĐỀ XUẤT**. (Giao thức v1 hiện chỉ nhận `PING`/`PWM`; việc bật/tắt nguồn động cơ vật lý thực hiện trực tiếp trên xe.)
+- Nhấn **CHẠY** trên thanh điều khiển để bắt đầu ghi log CSV cho lượt chạy và cho phép gửi lệnh giảm PWM qua nút **ÁP DỤNG ĐỀ XUẤT**. Có thể chỉnh `Kp/Ki/Kd` và bấm **CẬP NHẬT PID** trực tiếp khi đang kết nối HC-05. (Giao thức v1 nhận `PING`/`PWM`/`PID`; việc bật/tắt nguồn động cơ vật lý thực hiện trực tiếp trên xe.)
 
 ### Giai đoạn 3 — Huấn luyện ngoại tuyến và nạp mô hình JSON
 Xem chi tiết tại [docs/VALIDATION.md](docs/VALIDATION.md). Python chỉ dùng huấn luyện ngoại tuyến; GUI và bộ suy luận vẫn chạy trên C++/Qt:

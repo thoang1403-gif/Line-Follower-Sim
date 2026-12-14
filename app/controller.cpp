@@ -5,6 +5,7 @@
 #include <QStandardPaths>
 #include <QUuid>
 #include <algorithm>
+#include <cmath>
 
 static QString utc(){return QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);}
 static QString n(double x){return QString::number(x,'g',16);}
@@ -25,6 +26,7 @@ Controller::Controller(QObject *parent):QObject(parent),input(this),journal(this
         if(wasFresh&&!f){event("stale","Ngừng gửi đề xuất");resetAnalysis();}
         wasFresh=f;
         if(pendingId&&clock.elapsed()-pendingSince>1800){event("command_timeout","Kết quả áp dụng chưa được xác nhận",pendingDecision);pendingId=0;acked=false;policy.hold(clock.elapsed());autoEnabled=false;warning="Lệnh hết hạn chờ; kiểm tra PWM phản hồi";}
+        if(pendingPidId&&clock.elapsed()-pendingPidSince>1800){event("pid_timeout","Chưa xác nhận hệ số PID mới");pendingPidId=0;pidAcked=false;warning="Lệnh PID hết hạn chờ; kiểm tra hệ số phản hồi";}
         if(connected()&&f&&clock.elapsed()-lastPing>=500){input.ping();lastPing=clock.elapsed();}
         if(autoEnabled&&(!canAuto()||!f))autoEnabled=false;
         if(changed)changed();
@@ -36,7 +38,7 @@ bool Controller::connectSource(const QString &port,int baud,QString &error) {
     bool ok=input.open(port,baud,error);if(changed)changed();return ok;
 }
 void Controller::disconnectSource(){event("disconnect","operator");endRun("disconnect");input.close();hadSample=false;wasFresh=false;resetAnalysis();if(changed)changed();}
-void Controller::resetAnalysis(){window.clear();decision={};lastInference=-100000;policy.reset();pendingId=0;acked=false;autoEnabled=false;previousPrediction=lf::State::Unknown;}
+void Controller::resetAnalysis(){window.clear();decision={};lastInference=-100000;policy.reset();pendingId=0;acked=false;pendingPidId=0;pidAcked=false;autoEnabled=false;previousPrediction=lf::State::Unknown;}
 bool Controller::fresh() const{return connected()&&hadSample&&clock.elapsed()-latest.received<=1000&&latest.received-latest.t-minOffset<=1000;}
 QString Controller::engineName() const {
     if(tree.nodes.empty())return "Bộ quy tắc — chưa phải mô hình học máy";
@@ -77,6 +79,13 @@ bool Controller::apply(){
 }
 void Controller::keep(){event("keep",QString::number(latest.base),decision.id);policy.hold(clock.elapsed());if(changed)changed();}
 void Controller::receiveAck(lf::Ack a){
+    if(a.op=="PID"){
+        if(!pendingPidId||a.id!=pendingPidId)return;
+        event("pid_ack",QString("id=%1;code=%2").arg(a.id).arg(a.code));
+        if(a.code){pendingPidId=0;pidAcked=false;warning="Arduino từ chối lệnh PID; xem events.csv";}
+        else pidAcked=true;
+        return;
+    }
     if(!pendingId||a.id!=pendingId)return;
     event("ack",QString("id=%1;code=%2;base=%3").arg(a.id).arg(a.code).arg(a.base),pendingDecision);
     if(a.code||a.base!=pendingTarget){pendingId=0;acked=false;autoEnabled=false;warning="Arduino từ chối lệnh; xem events.csv";policy.hold(clock.elapsed());}
@@ -90,6 +99,10 @@ void Controller::received(lf::Sample s){
     if(hadSample&&(s.base!=latest.base||s.kp!=latest.kp||s.ki!=latest.ki||s.kd!=latest.kd||(s.mode==0)!=(latest.mode==0))) {decision={};lastInference=-100000;policy.observe(lf::State::Unknown);}
     latest=s;hadSample=true;
     if(pendingId&&acked&&s.base==pendingTarget){event("applied_confirmed",QString("id=%1;base=%2").arg(pendingId).arg(s.base),pendingDecision);++applied;pendingId=0;acked=false;}
+    if(pendingPidId&&pidAcked&&std::abs(s.kp-pendingKp)<1e-3&&std::abs(s.ki-pendingKi)<1e-3&&std::abs(s.kd-pendingKd)<1e-3){
+        event("pid_confirmed",QString("id=%1;kp=%2;ki=%3;kd=%4").arg(pendingPidId).arg(s.kp).arg(s.ki).arg(s.kd));
+        pendingPidId=0;pidAcked=false;
+    }
     window.push(s);
     if(fresh()&&s.t-lastInference>=500){lastInference=s.t;predict();}
     if(!fresh()){decision={};decision.prediction.reason="Dữ liệu tồn đọng";}
@@ -164,7 +177,7 @@ void Controller::endRun(const QString &reason){
      {"pwm_history",pwmHistory},{"gain_history",gainHistory},{"logging_ok_at_close",journal.ok()},
      {"comparison_mode",applied?"assisted":"fixed/no confirmed change"},{"confirmed_duration_s",QJsonValue::Null}};
     journal.write(runPath+"/summary.json",QJsonDocument(summary).toJson(),false);
-    runActive=false;autoEnabled=false;pendingId=0;if(runFinished)runFinished(summary);if(changed)changed();
+    runActive=false;autoEnabled=false;pendingId=0;pendingPidId=0;pidAcked=false;if(runFinished)runFinished(summary);if(changed)changed();
 }
 void Controller::feedback(const Decision &snap,lf::State label){
     if(!runActive||!snap.features.valid||label==lf::State::Unknown)return;
@@ -175,3 +188,12 @@ void Controller::feedback(const Decision &snap,lf::State label){
 }
 void Controller::confirm(const Decision &snap){feedback(snap,snap.prediction.state);}
 void Controller::demoGains(double kp,double ki,double kd){input.demoGains(kp,ki,kd);window.clear();decision={};policy.observe(lf::State::Unknown);event("demo_gains",QString("%1,%2,%3").arg(kp).arg(ki).arg(kd));}
+bool Controller::setPID(double kp,double ki,double kd){
+    if(!fresh()){warning="Chưa có dữ liệu mới để gửi PID";if(changed)changed();return false;}
+    if(kp<0||kp>200||ki<0||ki>50||kd<0||kd>100){warning="Hệ số PID ngoài giới hạn (Kp 0..200, Ki 0..50, Kd 0..100)";if(changed)changed();return false;}
+    pendingPidId=nextCommand++;pendingPidSince=clock.elapsed();pendingKp=kp;pendingKi=ki;pendingKd=kd;pidAcked=false;warning.clear();
+    if(!input.sendPID(pendingPidId,kp,ki,kd)){event("pid_send_failed",QString("%1,%2,%3").arg(kp).arg(ki).arg(kd));pendingPidId=0;warning="Không gửi được lệnh PID";if(changed)changed();return false;}
+    window.clear();decision={};policy.observe(lf::State::Unknown);
+    event("pid_sent",QString("id=%1;kp=%2;ki=%3;kd=%4").arg(pendingPidId).arg(kp).arg(ki).arg(kd));
+    if(changed)changed();return true;
+}

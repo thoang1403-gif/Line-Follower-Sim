@@ -25,10 +25,11 @@ class Controller : public QObject {
     QElapsedTimer clock;
     int64_t lastInference=-100000, minOffset=INT64_MAX, runStart=0, lastPing=0;
     bool hadSample=false, wasFresh=false;
-    uint32_t nextCommand=1,pendingId=0;
+    uint32_t nextCommand=1,pendingId=0,pendingPidId=0;
     int pendingTarget=0;
-    int64_t pendingSince=0;
-    bool acked=false;
+    int64_t pendingSince=0,pendingPidSince=0;
+    double pendingKp=0,pendingKi=0,pendingKd=0;
+    bool acked=false,pidAcked=false;
     QString pendingDecision, runPath, runId, runOrigin, runCondition;
     lf::Sample previous;
     lf::State previousPrediction=lf::State::Unknown;
@@ -81,5 +82,6 @@ public:
     void feedback(const Decision &snapshot,lf::State corrected);
     void confirm(const Decision &snapshot);
     void demoGains(double kp,double ki,double kd);
+    bool setPID(double kp,double ki,double kd);
     void flush(){journal.flush();}
 };

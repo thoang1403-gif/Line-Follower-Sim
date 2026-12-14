@@ -24,6 +24,15 @@ class TelemetryLink {
   char *star=strrchr(rx,'*');if(!star||strlen(star)!=5)return;
   char *end=nullptr;unsigned long checksum=strtoul(star+1,&end,16);if(!end||*end)return;*star=0;if(checksum!=crc(rx))return;
   unsigned long id;int target;char op[8],extra;
+  long kpm,kim,kdm;
+  if(sscanf(rx,"C,1,%lu,PID,%ld,%ld,%ld%c",&id,&kpm,&kim,&kdm,&extra)==4){
+   int code=0;
+   if(kpm<0||kpm>200000L||kim<0||kim>50000L||kdm<0||kdm>100000L)code=1;
+   else if(stopRequested)code=2;
+   else {s.kpMilli=kpm;s.kiMilli=kim;s.kdMilli=kdm;remote=true;heartbeat=now;}
+   snprintf(ack,sizeof(ack),"A,1,%lu,%d,%d,PID",id,code,s.base);seal(ack,sizeof(ack));
+   return;
+  }
   if(sscanf(rx,"C,1,%lu,%7[^,],%d%c",&id,op,&target,&extra)!=3)return;
   if(!strcmp(op,"PING")){heartbeat=now;remote=true;return;}
   if(strcmp(op,"PWM"))return;
