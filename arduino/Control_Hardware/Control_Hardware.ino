@@ -176,7 +176,7 @@ void controlStep(unsigned long elapsed){
         Kd = newKd;
         ResetPID();
     }
-    float dt = elapsed/1000.0f;
+    float dt = elapsed/1000.0f;  // mili giay
 
     // Write the value of two sensors
     LeftVal = digitalRead(LeftSensor);

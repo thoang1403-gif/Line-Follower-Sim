@@ -3,7 +3,7 @@
 #include <QVector>
 #include <QWidget>
 
-// Đồ thị sai số PID e = R - L dạng bậc thang (-1, 0, +1) trong cửa sổ trượt 10 giây.
+
 class ErrorPlot : public QWidget {
 public:
     explicit ErrorPlot(QWidget *parent = nullptr);

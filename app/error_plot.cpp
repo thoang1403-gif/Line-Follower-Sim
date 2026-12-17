@@ -7,10 +7,10 @@
 namespace {
 constexpr double kWindowSec = 10.0; // Cửa sổ 10s giúp xung bậc thang rộng và dễ quan sát
 constexpr double kMaxY = 1.35;      // Khoảng đệm trên +1 và dưới -1
-} // namespace
+} 
 
 ErrorPlot::ErrorPlot(QWidget *parent) : QWidget(parent) {
-    setMinimumSize(360, 260);
+    setMinimumSize(360, 260); // 
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
 }
 
@@ -42,7 +42,7 @@ void ErrorPlot::paintEvent(QPaintEvent *) {
     labelFont.setPixelSize(12);
     p.setFont(labelFont);
 
-    // Lưới dọc và nhãn thời gian (chia mỗi 2 giây trên cửa sổ 10 giây)
+    // Lưới dọc và nhãn thời gian chia mỗi 2 giây trên cửa sổ 10 giây
     for (int i = 0; i <= 5; ++i) {
         double x = area.left() + (i / 5.0) * area.width();
         if (i > 0 && i < 5) {
