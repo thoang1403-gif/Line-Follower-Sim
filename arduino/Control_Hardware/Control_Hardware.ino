@@ -1,6 +1,6 @@
-#include<Arduino.h>
-#include<EEPROM.h>
-#include<math.h>
+#include <Arduino.h>
+#include <EEPROM.h>
+#include <math.h>
 #include "TelemetryLink.h"
 
 #define LeftSensor 13
@@ -14,58 +14,9 @@
 #define In3 9
 #define In4 10
 
-int LeftVal;
-int RightVal;
-
 Telemetry telemetry;
-TelemetryLink telemetryLink(Serial, 200); // HC-05: 9600 baud, telemetry 5 Hz.
-const int bootIdAddress = 0; // EEPROM bytes 0..3, written only in setup().
-
-/* Function cotrols motors to go straight ahead
- void Go_Straight(){
-    analogWrite(ENA, 70);
-    analogWrite(ENB, 70);
-    digitalWrite(In1, 0);
-    digitalWrite(In2, 1);
-    digitalWrite(In3, 0);
-    digitalWrite(In4, 1);
-}
-
-// Function cotrols motor to turn right
-void TurnRight(){
-    analogWrite(ENA, 80);
-    analogWrite(ENB, 0);
-    digitalWrite(In1, 0);
-    digitalWrite(In2, 1);
-    digitalWrite(In3, 0);
-    digitalWrite(In4, 0);
-}
-
-// Function cotrols motor to turn left
-void TurnLeft(){
-    analogWrite(ENA, 0);
-    analogWrite(ENB, 80);
-    digitalWrite(In1, 0);
-    digitalWrite(In2, 0);
-    digitalWrite(In3, 0);
-    digitalWrite(In4, 1);
-}
-*/
-
-// Function controls motors to stop
-void Stop(){
-    analogWrite(ENA, 0);
-    analogWrite(ENB, 0);
-    digitalWrite(In1, 0);
-    digitalWrite(In2, 0);
-    digitalWrite(In3, 0);
-    digitalWrite(In4, 0);
-    telemetry.pwmL = 0;
-    telemetry.pwmR = 0;
-    telemetry.pidMilli = 0;
-    telemetry.mode = 0;
-}
-// Set PID Gain
+TelemetryLink telemetryLink(Serial, 200); // HC-06: 9600 baud, telemetry 5 Hz.
+const int bootIdAddress = 0;            // EEPROM bytes 0..3, written only in setup().
 
 int basePWM = 70;
 float Kp = 25.0f;
@@ -85,13 +36,25 @@ void ResetPID() {
     hasPreviousError = false;
 }
 
-void setForwardPWM(int leftPWM, int rightPWM){
+void Stop() {
+    analogWrite(ENA, 0);
+    analogWrite(ENB, 0);
+    digitalWrite(In1, LOW);
+    digitalWrite(In2, LOW);
+    digitalWrite(In3, LOW);
+    digitalWrite(In4, LOW);
+    telemetry.pwmL = 0;
+    telemetry.pwmR = 0;
+    telemetry.pidMilli = 0;
+    telemetry.mode = 0;
+}
+
+void setForwardPWM(int leftPWM, int rightPWM) {
     leftPWM = constrain(leftPWM, 0, 255);
     rightPWM = constrain(rightPWM, 0, 255);
 
     digitalWrite(In1, LOW);
     digitalWrite(In2, HIGH);
-
     digitalWrite(In3, LOW);
     digitalWrite(In4, HIGH);
 
@@ -102,34 +65,58 @@ void setForwardPWM(int leftPWM, int rightPWM){
     telemetry.mode = 1;
 }
 
-float CaculatePID(float error, float dt){
+float calculatePID(float error, float dt) {
     float derivative = 0.0f;
-
-    if(hasPreviousError){
-        derivative = (error - previousError)/dt;
+    if (hasPreviousError) {
+        derivative = (error - previousError) / dt;
     }
 
-    // Chua tich luy khi Ki = 0
-    if(Ki != 0.0f){
+    // Chỉ tích lũy khi Ki khác 0 để tránh windup khi tắt thành phần I.
+    if (Ki != 0.0f) {
         integral += error * dt;
         integral = constrain(integral, -5.0f, 5.0f);
-    }
-    else {
+    } else {
         integral = 0.0f;
     }
 
-    float u = Kp * error + Ki * integral + Kd * derivative;
-
-    // Update prvError
+    const float u = Kp * error + Ki * integral + Kd * derivative;
     previousError = error;
     hasPreviousError = true;
-
     return u;
 }
 
+static void initBootId() {
+    uint32_t boot = 0;
+    EEPROM.get(bootIdAddress, boot);
+    boot = (boot == 0xffffffffUL) ? 1 : (boot + 1);
+    EEPROM.put(bootIdAddress, boot);
 
-void setup(){
+    telemetry.boot = boot;
+    telemetry.synthetic = false;
+    telemetry.base = basePWM;
+    telemetry.kpMilli = lroundf(Kp * 1000.0f);
+    telemetry.kiMilli = lroundf(Ki * 1000.0f);
+    telemetry.kdMilli = lroundf(Kd * 1000.0f);
+    // Chưa có thuật toán xác nhận mất/tìm line trên firmware này.
+    telemetry.losses = 0;
+    telemetry.lastLoss = 0;
+}
 
+static void syncControlTargets() {
+    // poll() giữ mục tiêu mới đã xác thực; bước PID kế tiếp mới áp dụng.
+    basePWM = telemetry.base;
+    const float newKp = telemetry.kpMilli / 1000.0f;
+    const float newKi = telemetry.kiMilli / 1000.0f;
+    const float newKd = telemetry.kdMilli / 1000.0f;
+    if (newKp != Kp || newKi != Ki || newKd != Kd) {
+        Kp = newKp;
+        Ki = newKi;
+        Kd = newKd;
+        ResetPID();
+    }
+}
+
+void setup() {
     pinMode(LeftSensor, INPUT);
     pinMode(RightSensor, INPUT);
     pinMode(In1, OUTPUT);
@@ -147,81 +134,49 @@ void setup(){
     digitalWrite(ENB, LOW);
 
     Serial.begin(9600);
-
-    uint32_t boot;
-    EEPROM.get(bootIdAddress, boot);
-    boot = (boot == 0xffffffffUL) ? 1 : boot + 1;
-    EEPROM.put(bootIdAddress, boot);
-    telemetry.boot = boot;
-    telemetry.synthetic = false;
-    telemetry.base = basePWM;
-    telemetry.kpMilli = lroundf(Kp * 1000.0f);
-    telemetry.kiMilli = lroundf(Ki * 1000.0f);
-    telemetry.kdMilli = lroundf(Kd * 1000.0f);
-    // No confirmed line-loss/search events exist in this controller.
-    telemetry.losses = 0;
-    telemetry.lastLoss = 0;
-
+    initBootId();
 }
 
-void controlStep(unsigned long elapsed){
-    // poll() owns the validated target; consume it at the next PID step only.
-    basePWM = telemetry.base;
-    float newKp = telemetry.kpMilli / 1000.0f;
-    float newKi = telemetry.kiMilli / 1000.0f;
-    float newKd = telemetry.kdMilli / 1000.0f;
-    if(newKp != Kp || newKi != Ki || newKd != Kd){
-        Kp = newKp;
-        Ki = newKi;
-        Kd = newKd;
-        ResetPID();
-    }
-    float dt = elapsed/1000.0f;  // mili giay
+void controlStep(unsigned long elapsed) {
+    syncControlTargets();
+    const float dt = elapsed / 1000.0f; // giay
 
-    // Write the value of two sensors
-    LeftVal = digitalRead(LeftSensor);
-    RightVal = digitalRead(RightSensor);
-    telemetry.left = LeftVal;
-    telemetry.right = RightVal;
-    float error = RightVal - LeftVal;
+    const int leftVal = digitalRead(LeftSensor);
+    const int rightVal = digitalRead(RightSensor);
+    telemetry.left = leftVal;
+    telemetry.right = rightVal;
+
+    // Quy ước error: 0-0 -> 0; 1-0 -> -1 (rẽ trái); 0-1 -> +1 (rẽ phải).
+    const float error = static_cast<float>(rightVal - leftVal);
     telemetry.errorMilli = lroundf(error * 1000.0f);
 
-    // The adapter latches this flag. Only an Arduino reset permits motion again.
-    if(telemetryLink.stopRequested || (LeftVal == HIGH && RightVal == HIGH)){
+    // Dừng nếu watchdog đã khóa phiên hoặc cả 2 cảm biến cùng HIGH.
+    if (telemetryLink.stopRequested || (leftVal == HIGH && rightVal == HIGH)) {
         Stop();
         ResetPID();
         return;
     }
 
-    // Quy uoc error
-    // 0-0 -> 0
-    // 1-0 -> -1: Turn Left
-    // 0-1 -> +1: Turn Right
-
-    float u = CaculatePID(error, dt);
-
-    float maxCorrection = (basePWM < 255 - basePWM) ? basePWM : 255 - basePWM;
-
-    u = constrain(u, -maxCorrection, maxCorrection);
+    const float maxCorrection = (basePWM < 255 - basePWM) ? basePWM : (255 - basePWM);
+    const float u = constrain(calculatePID(error, dt), -maxCorrection, maxCorrection);
     telemetry.pidMilli = lroundf(u * 1000.0f);
 
-    int leftPWM = (int)(basePWM + u);
-    int rightPWM = (int)(basePWM - u);
-
+    const int leftPWM = static_cast<int>(basePWM + u);
+    const int rightPWM = static_cast<int>(basePWM - u);
     setForwardPWM(leftPWM, rightPWM);
 }
 
-void loop(){
-    unsigned long now = millis();
-    unsigned long elapsed = now - lastControlMs;
-    if(elapsed >= controlPeriodMs){
+void loop() {
+    const unsigned long now = millis();
+    const unsigned long elapsed = now - lastControlMs;
+    if (elapsed >= controlPeriodMs) {
         lastControlMs = now;
         controlStep(elapsed);
     }
 
-    // Service UART even between PID steps and while stopped. No blocking waits.
+    // Luôn phục vụ UART kể cả giữa 2 nhịp PID và khi dừng; không chặn vòng lặp.
     telemetryLink.poll(telemetry, millis());
-    if(telemetryLink.stopRequested){
+    if (telemetryLink.stopRequested) {
         Stop();
         ResetPID();
     }
